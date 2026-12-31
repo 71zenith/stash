@@ -1,0 +1,128 @@
+# stash
+
+Prebuilt upstream Linux binaries (`x86_64-linux`) packaged for NixOS, plus
+selected community flakes consolidated in one place. Auto-updated daily via
+GitHub Actions so packages stay close to upstream without local source builds.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Auto-update](https://img.shields.io/badge/auto--update-daily%2006%3A00%20UTC-informational)](.github/workflows/update.yml)
+[![Platform](https://img.shields.io/badge/platform-x86__64--linux-lightgrey)](#packages)
+
+## Packages
+
+### Local prebuilt packages
+
+| Package | Description | Format | Upstream |
+| :--- | :--- | :--- | :--- |
+| `amethyst-mod-manager` | Linux native mod manager for a variety of games | DwarFS AppImage | [ChrisDKN/Amethyst-Mod-Manager](https://github.com/ChrisDKN/Amethyst-Mod-Manager) |
+| `antigravity-cli` | Google's TUI agent client (`agy`, unfree) | Tarball | [antigravity.google](https://antigravity.google) |
+| `antigravity-hub` | Google Antigravity Hub desktop app (unfree) | AppImage | [antigravity.google](https://antigravity.google) |
+| `calibre` | E-book manager, viewer, and editor | Tarball (`buildFHSEnv`) | [kovidgoyal/calibre](https://github.com/kovidgoyal/calibre) |
+| `floorp` | Firefox-based browser (`wrapFirefox`) | Tarball | [Floorp-Projects/Floorp](https://github.com/Floorp-Projects/Floorp) |
+| `heroic` | GOG, Epic, and Amazon Games launcher | AppImage | [Heroic-Games-Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher) |
+| `leaf` | Keyboard-first PDF, EPUB, and CBZ reader | AppImage | [71zenith/leaf](https://github.com/71zenith/leaf) |
+| `modrinth` | Modrinth App launcher and mod manager | AppImage | [modrinth/code](https://github.com/modrinth/code) |
+| `neomacs` | GPU-powered Emacs written in Rust | AppImage | [eval-exec/neomacs](https://github.com/eval-exec/neomacs) |
+| `opencode` | OpenCode CLI agent | Tarball | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
+| `opencode-desktop` | OpenCode desktop application | AppImage | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
+| `spotifast` | Native Spotify client | AppImage | [crmne/spotifast](https://github.com/crmne/spotifast) |
+
+### Imported flakes
+
+| Package | Upstream Flake |
+| :--- | :--- |
+| `helium` | [`oxcl/nix-flake-helium-browser`](https://github.com/oxcl/nix-flake-helium-browser) |
+| `mako-renderer` | [`71zenith/mako-flake`](https://github.com/71zenith/mako-flake) |
+| `zen-browser` | [`0xc000022070/zen-browser-flake`](https://github.com/0xc000022070/zen-browser-flake) |
+
+`default` is a `symlinkJoin` of all packages.
+
+## Usage
+
+Run a package directly:
+
+```sh
+nix run .#opencode
+nix run .#floorp
+nix run .#calibre
+```
+
+Install individual packages in a NixOS flake:
+
+```nix
+{
+  inputs.stash = {
+    url = "path:/home/zen/code/stash"; # replace with git URL once published
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs = { nixpkgs, stash, ... }: {
+    nixosConfigurations.carnelia = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ({ pkgs, ... }: let
+          s = stash.packages.${pkgs.stdenv.hostPlatform.system};
+        in {
+          environment.systemPackages = [
+            s.calibre
+            s.floorp
+            s.opencode
+            s.zen-browser
+          ];
+        })
+      ];
+    };
+  };
+}
+```
+
+Or install everything via the NixOS module:
+
+```nix
+stash.nixosModules.default
+```
+
+## Auto-updating
+
+[`.github/workflows/update.yml`](.github/workflows/update.yml) runs daily at
+`06:00 UTC` (and manually via `workflow_dispatch`):
+
+1. Runs `nix flake update` for imported flake inputs (`nixpkgs`, `helium`,
+   `mako-flake`, `zen-browser`).
+2. Runs `python3 scripts/update.py` for all local packages:
+   - GitHub Releases API (uses asset `digest` when provided, otherwise streams
+     the download to compute `sha256`).
+   - Antigravity CLI manifest JSON (`sha512`) and download page (`sha256`).
+3. Verifies with `nix flake check --no-build` and commits/pushes if changed.
+
+Run locally:
+
+```sh
+python3 scripts/update.py --check          # dry-run all packages
+python3 scripts/update.py                  # update all packages
+python3 scripts/update.py heroic opencode  # update specific packages
+```
+
+## Layout
+
+```text
+.
+├── .github/workflows/update.yml   # daily flake + package updater
+├── packages/                      # one Nix expression per local package
+├── scripts/update.py              # stdlib-only updater script
+├── flake.nix                      # packages, apps, overlay, NixOS module, formatter
+├── AGENTS.md                      # operational rules for coding agents
+├── CONTRIBUTING.md                # package-adding and commit guidelines
+├── LICENSE                        # MIT license
+└── README.md
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE). Individual packages retain their respective
+upstream licenses (see each package's `meta.license`).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for packaging patterns, verification
+steps, and commit conventions. For coding agents, see [AGENTS.md](AGENTS.md).
