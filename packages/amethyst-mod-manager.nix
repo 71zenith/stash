@@ -42,11 +42,11 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "amethyst-mod-manager";
-  version = "2.6.6";
+  version = "2.6.7";
 
   src = fetchurl {
     url = "https://github.com/ChrisDKN/Amethyst-Mod-Manager/releases/download/v${finalAttrs.version}/AmethystModManager-${finalAttrs.version}-x86_64.AppImage";
-    hash = "sha256-Z/f6IJELULL50SBGKmTkSpMRo/khxSZqGN7lU7PIoDk=";
+    hash = "sha256-HoNm8bi+rmPlhgojP8Y9NiRae0D6Cug+uX0TuJPNtQE=";
   };
 
   nativeBuildInputs = [

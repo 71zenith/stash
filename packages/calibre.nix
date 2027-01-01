@@ -9,11 +9,11 @@
 
 let
   pname = "calibre";
-  version = "9.21.0";
+  version = "9.22.0";
 
   src = fetchurl {
     url = "https://github.com/kovidgoyal/calibre/releases/download/v${version}/calibre-${version}-x86_64.txz";
-    hash = "sha256-Fw6dkvUiqfoPnU9mWY0EMev1/tgcSHQTERfRMvLUcN4=";
+    hash = "sha256-uEdrcPiqQSjoONczuI0fwe6APO3LHArR1DnJzYQyYw8=";
   };
 
   calibre-unwrapped = stdenvNoCC.mkDerivation {

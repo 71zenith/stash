@@ -6,11 +6,11 @@
 
 appimageTools.wrapType2 (finalAttrs: {
   pname = "neomacs";
-  version = "0.0.23";
+  version = "0.0.24";
 
   src = fetchurl {
     url = "https://github.com/eval-exec/neomacs/releases/download/v${finalAttrs.version}/neomacs-${finalAttrs.version}-x86_64-unknown-linux-gnu.AppImage";
-    hash = "sha256-K9iN6NnrcEiw0F8Ldpwx//T2PQxK+YIgAMMWQuAS1aQ=";
+    hash = "sha256-PhD1x+J9zkra42BIS5XO5dZyLqWh7PENEcZojBxDd2E=";
   };
 
   extraPkgs =
