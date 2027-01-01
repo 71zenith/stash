@@ -18,14 +18,21 @@ GitHub Actions so packages stay close to upstream without local source builds.
 | `antigravity-cli` | Google's TUI agent client (`agy`, unfree) | Tarball | [antigravity.google](https://antigravity.google) |
 | `antigravity-hub` | Google Antigravity Hub desktop app (unfree) | AppImage | [antigravity.google](https://antigravity.google) |
 | `calibre` | E-book manager, viewer, and editor | Tarball (`buildFHSEnv`) | [kovidgoyal/calibre](https://github.com/kovidgoyal/calibre) |
+| `claude-code` | Anthropic Claude Code CLI (unfree) | `.zst` binary | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
+| `element-desktop` | Matrix client for desktop | `.deb` (`buildFHSEnv`) | [element.io](https://element.io) |
 | `floorp` | Firefox-based browser (`wrapFirefox`) | Tarball | [Floorp-Projects/Floorp](https://github.com/Floorp-Projects/Floorp) |
 | `heroic` | GOG, Epic, and Amazon Games launcher | AppImage | [Heroic-Games-Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher) |
 | `leaf` | Keyboard-first PDF, EPUB, and CBZ reader | AppImage | [71zenith/leaf](https://github.com/71zenith/leaf) |
+| `lmstudio` | Local LLM desktop app & `lms` CLI (unfree) | AppImage | [lmstudio.ai](https://lmstudio.ai) |
+| `logseq` | Knowledge management & note-taking app | AppImage | [logseq/logseq](https://github.com/logseq/logseq) |
 | `modrinth` | Modrinth App launcher and mod manager | AppImage | [modrinth/code](https://github.com/modrinth/code) |
 | `neomacs` | GPU-powered Emacs written in Rust | AppImage | [eval-exec/neomacs](https://github.com/eval-exec/neomacs) |
+| `notion-electron` | Enhanced Notion desktop client for Linux | AppImage | [anechunaev/notion-electron](https://github.com/anechunaev/notion-electron) |
+| `obsidian` | Markdown knowledge base & `obsidian-cli` | Tarball (`buildFHSEnv`) | [obsidian.md](https://obsidian.md) |
 | `opencode` | OpenCode CLI agent | Tarball | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
 | `opencode-desktop` | OpenCode desktop application | AppImage | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
 | `spotifast` | Native Spotify client | AppImage | [crmne/spotifast](https://github.com/crmne/spotifast) |
+| `vesktop` | Discord client with Vencord built-in | AppImage | [Vencord/Vesktop](https://github.com/Vencord/Vesktop) |
 
 ### Imported flakes
 
@@ -90,9 +97,13 @@ stash.nixosModules.default
 1. Runs `nix flake update` for imported flake inputs (`nixpkgs`, `helium`,
    `mako-flake`, `zen-browser`).
 2. Runs `python3 scripts/update.py` for all local packages:
-   - GitHub Releases API (uses asset `digest` when provided, otherwise streams
-     the download to compute `sha256`).
+   - GitHub Releases API for `amethyst-mod-manager`, `calibre`, `floorp`,
+     `heroic`, `leaf`, `logseq`, `modrinth`, `neomacs`, `notion-electron`,
+     `obsidian`, `opencode`, `opencode-desktop`, `spotifast`, and `vesktop` (uses asset `digest` when
+     provided, otherwise streams the download to compute `sha256`).
    - Antigravity CLI manifest JSON (`sha512`) and download page (`sha256`).
+   - Claude Code manifest JSON (`sha256`), LM Studio download redirect
+     (`sha256`), and Element Debian pool (`sha256`).
 3. Verifies with `nix flake check --no-build` and commits/pushes if changed.
 
 Run locally:

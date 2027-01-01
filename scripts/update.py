@@ -58,6 +58,11 @@ GITHUB_PACKAGES: tuple[GitHubReleasePackage, ...] = (
         asset_template="leaf-v{version}-x86_64.AppImage",
     ),
     GitHubReleasePackage(
+        name="logseq",
+        repo="logseq/logseq",
+        asset_template="Logseq-linux-x86_64-{version}.AppImage",
+    ),
+    GitHubReleasePackage(
         name="modrinth",
         repo="modrinth/code",
         asset_template="Modrinth.App_{version}_amd64.AppImage",
@@ -66,6 +71,16 @@ GITHUB_PACKAGES: tuple[GitHubReleasePackage, ...] = (
         name="neomacs",
         repo="eval-exec/neomacs",
         asset_template="neomacs-{version}-x86_64-unknown-linux-gnu.AppImage",
+    ),
+    GitHubReleasePackage(
+        name="notion-electron",
+        repo="anechunaev/notion-electron",
+        asset_template="Notion_Electron-{version}-x86_64.AppImage",
+    ),
+    GitHubReleasePackage(
+        name="obsidian",
+        repo="obsidianmd/obsidian-releases",
+        asset_template="obsidian-{version}.tar.gz",
     ),
     GitHubReleasePackage(
         name="opencode",
@@ -82,6 +97,11 @@ GITHUB_PACKAGES: tuple[GitHubReleasePackage, ...] = (
         repo="crmne/spotifast",
         asset_template="spotifast-{version}-x86_64.AppImage",
     ),
+    GitHubReleasePackage(
+        name="vesktop",
+        repo="Vencord/Vesktop",
+        asset_template="Vesktop-{version}.AppImage",
+    ),
 )
 
 ANTIGRAVITY_CLI_MANIFEST_URL = (
@@ -93,6 +113,10 @@ ANTIGRAVITY_HUB_RE = re.compile(
     r"https://storage\.googleapis\.com/antigravity-public/antigravity-hub/"
     r"(\d+\.\d+\.\d+(?:[-+.\w]*))-(\d+)/linux-x64/Antigravity\.AppImage"
 )
+CLAUDE_CODE_BASE_URL = "https://downloads.claude.ai/claude-code-releases"
+LMSTUDIO_LATEST_URL = "https://lmstudio.ai/download/latest/linux/x64"
+ELEMENT_POOL_URL = "https://packages.element.io/debian/pool/main/e/element-desktop/"
+ELEMENT_DEB_RE = re.compile(r'element-desktop_([0-9]+\.[0-9]+\.[0-9]+(?:[^"]*))_amd64\.deb')
 
 
 def make_request(url: str, *, github_api: bool = False) -> urllib.request.Request:
@@ -153,7 +177,7 @@ def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str
     tag = release["tag_name"]
     latest_version = tag.removeprefix("v")
 
-    if latest_version == current_version:
+    if latest_version == current_version and "lib.fakeHash" not in text:
         return f"up-to-date ({current_version})"
 
     asset_name = pkg.asset_template.format(version=latest_version)
@@ -167,6 +191,8 @@ def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str
         )
 
     if check_only:
+        if "lib.fakeHash" in text:
+            return f"hash missing (latest: {latest_version})"
         return f"update available: {current_version} -> {latest_version}"
 
     digest = asset.get("digest") or ""
@@ -176,7 +202,10 @@ def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str
         new_hash = sha256_sri_from_url(asset["browser_download_url"])
 
     new_text = replace_field(text, "version", latest_version, path)
-    new_text = replace_field(new_text, "hash", new_hash, path)
+    if "lib.fakeHash" in new_text:
+        new_text = new_text.replace("hash = lib.fakeHash;", f'hash = "{new_hash}";', 1)
+    else:
+        new_text = replace_field(new_text, "hash", new_hash, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
@@ -242,6 +271,89 @@ def update_antigravity_hub(*, check_only: bool) -> str:
     return f"updated: {current_version} -> {latest_version}"
 
 
+def update_claude_code(*, check_only: bool) -> str:
+    path = PACKAGES_DIR / "claude-code.nix"
+    text = path.read_text(encoding="utf-8")
+    current_version = read_field(text, "version", path)
+
+    latest_version = fetch_bytes(f"{CLAUDE_CODE_BASE_URL}/latest").decode("utf-8").strip()
+    if latest_version == current_version:
+        return f"up-to-date ({current_version})"
+
+    if check_only:
+        return f"update available: {current_version} -> {latest_version}"
+
+    manifest = fetch_json(f"{CLAUDE_CODE_BASE_URL}/{latest_version}/manifest.zst.json")
+    checksum = manifest["platforms"]["linux-x64"]["checksum"]
+
+    new_text = replace_field(text, "version", latest_version, path)
+    new_text = replace_field(new_text, "sha256", checksum, path)
+    path.write_text(new_text, encoding="utf-8")
+    return f"updated: {current_version} -> {latest_version}"
+
+
+def update_lmstudio(*, check_only: bool) -> str:
+    path = PACKAGES_DIR / "lmstudio.nix"
+    text = path.read_text(encoding="utf-8")
+    current_version = read_field(text, "version", path)
+
+    req = urllib.request.Request(
+        LMSTUDIO_LATEST_URL,
+        method="HEAD",
+        headers={"User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        effective_url = resp.geturl()
+
+    parts = effective_url.split("/")
+    latest_version = parts[5]
+    if latest_version == current_version:
+        return f"up-to-date ({current_version})"
+
+    if check_only:
+        return f"update available: {current_version} -> {latest_version}"
+
+    new_hash = sha256_sri_from_url(effective_url)
+    new_text = replace_field(text, "version", latest_version, path)
+    new_text = replace_field(new_text, "hash", new_hash, path)
+    path.write_text(new_text, encoding="utf-8")
+    return f"updated: {current_version} -> {latest_version}"
+
+
+def update_element_desktop(*, check_only: bool) -> str:
+    path = PACKAGES_DIR / "element-desktop.nix"
+    text = path.read_text(encoding="utf-8")
+    current_version = read_field(text, "version", path)
+    current_has_fake = "lib.fakeHash" in text
+
+    html = fetch_bytes(ELEMENT_POOL_URL).decode("utf-8", errors="replace")
+    versions = sorted(
+        set(ELEMENT_DEB_RE.findall(html)),
+        key=lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-+~]", v)],
+    )
+    if not versions:
+        raise ValueError(f"No element-desktop amd64 .deb found at {ELEMENT_POOL_URL}")
+
+    latest_version = versions[-1]
+    if latest_version == current_version and not current_has_fake:
+        return f"up-to-date ({current_version})"
+
+    if check_only:
+        if current_has_fake:
+            return f"hash missing (latest: {latest_version})"
+        return f"update available: {current_version} -> {latest_version}"
+
+    deb_url = f"{ELEMENT_POOL_URL}element-desktop_{latest_version}_amd64.deb"
+    new_hash = sha256_sri_from_url(deb_url)
+    new_text = replace_field(text, "version", latest_version, path)
+    if "lib.fakeHash" in new_text:
+        new_text = new_text.replace("hash = lib.fakeHash;", f'hash = "{new_hash}";', 1)
+    else:
+        new_text = replace_field(new_text, "hash", new_hash, path)
+    path.write_text(new_text, encoding="utf-8")
+    return f"updated: {current_version} -> {latest_version}"
+
+
 def build_updaters() -> dict[str, callable]:
     updaters: dict[str, callable] = {}
     for pkg in GITHUB_PACKAGES:
@@ -250,6 +362,9 @@ def build_updaters() -> dict[str, callable]:
         )
     updaters["antigravity-cli"] = update_antigravity_cli
     updaters["antigravity-hub"] = update_antigravity_hub
+    updaters["claude-code"] = update_claude_code
+    updaters["element-desktop"] = update_element_desktop
+    updaters["lmstudio"] = update_lmstudio
     return updaters
 
 

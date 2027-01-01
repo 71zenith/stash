@@ -38,8 +38,15 @@
         "antigravity-cli"
         "amethyst-mod-manager"
         "calibre"
+        "claude-code"
+        "element-desktop"
         "floorp"
+        "lmstudio"
+        "logseq"
+        "notion-electron"
+        "obsidian"
         "spotifast"
+        "vesktop"
         "leaf"
         "neomacs"
         "modrinth"
@@ -64,8 +71,15 @@
             antigravity-cli = pkgs.callPackage ./packages/antigravity-cli.nix { };
             amethyst-mod-manager = pkgs.callPackage ./packages/amethyst-mod-manager.nix { };
             calibre = pkgs.callPackage ./packages/calibre.nix { };
+            claude-code = pkgs.callPackage ./packages/claude-code.nix { };
+            element-desktop = pkgs.callPackage ./packages/element-desktop.nix { };
             floorp = pkgs.callPackage ./packages/floorp.nix { };
+            lmstudio = pkgs.callPackage ./packages/lmstudio.nix { };
+            logseq = pkgs.callPackage ./packages/logseq.nix { };
+            notion-electron = pkgs.callPackage ./packages/notion-electron.nix { };
+            obsidian = pkgs.callPackage ./packages/obsidian.nix { };
             spotifast = pkgs.callPackage ./packages/spotifast.nix { };
+            vesktop = pkgs.callPackage ./packages/vesktop.nix { };
             leaf = pkgs.callPackage ./packages/leaf.nix { };
             neomacs = pkgs.callPackage ./packages/neomacs.nix { };
             modrinth = pkgs.callPackage ./packages/modrinth.nix { };
