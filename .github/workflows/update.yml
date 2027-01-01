@@ -16,17 +16,20 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Update flake inputs
         run: nix flake update
 
       - name: Update local packages
+        id: update_pkgs
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/update.py
@@ -41,6 +44,10 @@ jobs:
             git diff --stat
           fi
 
+      - name: Check Nix formatting
+        if: steps.diff.outputs.changed == 'true'
+        run: nix fmt -- --check flake.nix packages/*.nix
+
       - name: Evaluate flake checks
         if: steps.diff.outputs.changed == 'true'
         run: nix flake check --no-build
@@ -53,3 +60,9 @@ jobs:
           git add flake.lock packages/
           git commit -m "chore: auto-update flake inputs and packages"
           git push
+
+      - name: Surface partial updater failures
+        if: steps.update_pkgs.outcome == 'failure'
+        run: |
+          echo "::error::One or more packages failed to update; inspect the 'Update local packages' step above."
+          exit 1

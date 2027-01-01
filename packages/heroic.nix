@@ -1,6 +1,5 @@
 {
   lib,
-  pkgs,
   fetchurl,
   appimageTools,
   makeWrapper,
@@ -27,6 +26,7 @@ appimageTools.wrapType2 (finalAttrs: {
       pipewire
       rsync
       systemdLibs
+      umu-launcher
       unzip
       # winetricks and heroic look for `7z`
       (runCommand "7zz-compat" { } ''
@@ -47,7 +47,8 @@ appimageTools.wrapType2 (finalAttrs: {
     cp -r ${finalAttrs.contents}/usr/share/icons/hicolor $out/share/icons/
 
     wrapProgram $out/bin/heroic \
-      --add-flags "--no-sandbox"
+      --add-flags "--no-sandbox" \
+      --add-flags "\''${WAYLAND_DISPLAY:+--enable-features=WaylandWindowDecorations --enable-wayland-ime=true}"
   '';
 
   meta = {

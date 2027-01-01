@@ -28,7 +28,7 @@ GitHub Actions so packages stay close to upstream without local source builds.
 | `modrinth` | Modrinth App launcher and mod manager | AppImage | [modrinth/code](https://github.com/modrinth/code) |
 | `neomacs` | GPU-powered Emacs written in Rust | AppImage | [eval-exec/neomacs](https://github.com/eval-exec/neomacs) |
 | `notion-electron` | Enhanced Notion desktop client for Linux | AppImage | [anechunaev/notion-electron](https://github.com/anechunaev/notion-electron) |
-| `obsidian` | Markdown knowledge base & `obsidian-cli` | Tarball (`buildFHSEnv`) | [obsidian.md](https://obsidian.md) |
+| `obsidian` | Markdown knowledge base & `obsidian-cli` (non-free) | Tarball (`buildFHSEnv`) | [obsidian.md](https://obsidian.md) |
 | `opencode` | OpenCode CLI agent | Tarball | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
 | `opencode-desktop` | OpenCode desktop application | AppImage | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
 | `spotifast` | Native Spotify client | AppImage | [crmne/spotifast](https://github.com/crmne/spotifast) |
@@ -59,12 +59,12 @@ Install individual packages in a NixOS flake:
 ```nix
 {
   inputs.stash = {
-    url = "path:/home/zen/code/stash"; # replace with git URL once published
+    url = "github:71zenith/stash";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = { nixpkgs, stash, ... }: {
-    nixosConfigurations.carnelia = nixpkgs.lib.nixosSystem {
+    nixosConfigurations.<hostname> = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
         ({ pkgs, ... }: let
@@ -83,11 +83,17 @@ Install individual packages in a NixOS flake:
 }
 ```
 
-Or install everything via the NixOS module:
+Or use the overlay (`pkgs.stash.<pkg>`) or install everything via the NixOS module:
 
 ```nix
+nixpkgs.overlays = [ stash.overlays.default ];
+# or:
 stash.nixosModules.default
 ```
+
+> **Note:** `stash` evaluates `nixpkgs` with `config.allowUnfree = true` so
+> unfree/non-free prebuilt apps (`antigravity-*`, `claude-code`, `lmstudio`,
+> `obsidian`) work out of the box.
 
 ## Auto-updating
 
@@ -101,10 +107,11 @@ stash.nixosModules.default
      `heroic`, `leaf`, `logseq`, `modrinth`, `neomacs`, `notion-electron`,
      `obsidian`, `opencode`, `opencode-desktop`, `spotifast`, and `vesktop` (uses asset `digest` when
      provided, otherwise streams the download to compute `sha256`).
-   - Antigravity CLI manifest JSON (`sha512`) and download page (`sha256`).
-   - Claude Code manifest JSON (`sha256`), LM Studio download redirect
-     (`sha256`), and Element Debian pool (`sha256`).
-3. Verifies with `nix flake check --no-build` and commits/pushes if changed.
+   - `antigravity-cli` manifest JSON (`sha512`) and `antigravity-hub` download page (`sha256`).
+   - `claude-code` manifest JSON (`sha256`), `lmstudio` download redirect
+     (`sha256`), and `element-desktop` Debian pool (`sha256`).
+3. If anything changed, checks Nix formatting and runs
+   `nix flake check --no-build`, then commits and pushes.
 
 Run locally:
 

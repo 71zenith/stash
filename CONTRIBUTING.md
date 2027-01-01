@@ -7,11 +7,11 @@ This repository packages prebuilt upstream Linux binaries (`x86_64-linux`) along
 1. **Choose the right packaging format** (always prefer official prebuilt binaries over building from source):
    - **Standard SquashFS AppImage**: `appimageTools.wrapType2` (e.g. `packages/heroic.nix`, `packages/spotifast.nix`).
    - **DwarFS / sharun AppImage**: extract with `pkgs.dwarfs` (`dwarfsextract`) and wrap `AppRun` with `dontStrip`, `dontPatchELF`, `dontPatchShebangs` (e.g. `packages/amethyst-mod-manager.nix`).
-   - **Self-contained tarball (Qt/WebEngine)**: unpack to `/opt/<app>` and wrap with `pkgs.buildFHSEnv` (e.g. `packages/calibre.nix`).
+   - **Self-contained tarball or `.deb` (Qt/Electron/WebEngine)**: unpack to `/opt/<app>` and wrap with `pkgs.buildFHSEnv` (e.g. `packages/calibre.nix`, `packages/element-desktop.nix`, `packages/obsidian.nix`).
    - **Firefox-based tarball**: `autoPatchelfHook` + `patchelfUnstable` (`--no-clobber-old-sections`) + `pkgs.wrapFirefox` (e.g. `packages/floorp.nix`).
-   - **Standalone native binary / tarball**: `stdenvNoCC.mkDerivation` + `autoPatchelfHook` + `versionCheckHook` (e.g. `packages/antigravity-cli.nix`).
+   - **Standalone native binary / `.zst` / CLI tarball**: `stdenvNoCC.mkDerivation` + `autoPatchelfHook` + `versionCheckHook` (set `dontStrip = true` for Bun-bundled binaries, and isolate `HOME`/`TMPDIR`/`XDG_*` when running `installShellCompletion`, e.g. `packages/antigravity-cli.nix`, `packages/claude-code.nix`, `packages/opencode.nix`).
    - **Existing community flake**: add it as an input in `flake.nix` with `inputs.nixpkgs.follows = "nixpkgs";`.
-2. **Cross-check `nixpkgs`** for runtime dependencies, `LD_LIBRARY_PATH` / `PATH` helpers, environment variables, and patches that still apply to the prebuilt binary.
+2. **Cross-check `nixpkgs`** for runtime dependencies, `LD_LIBRARY_PATH` / `PATH` helpers, environment variables, update-disable flags, and patches that still apply to the prebuilt binary.
 3. **Wire it up**:
    - Create `packages/<name>.nix` with plain string literals for `version`, `url`, and `hash` (required by `scripts/update.py`).
    - Register `<name>` in both `packageNames` and `packages` in `flake.nix`.
@@ -19,6 +19,8 @@ This repository packages prebuilt upstream Linux binaries (`x86_64-linux`) along
    - Add a row (alphabetically) in `README.md`.
 4. **Verify locally**:
    ```sh
+   git add -N packages/<name>.nix
+   python3 scripts/update.py <name>   # populates lib.fakeHash automatically
    nix fmt flake.nix packages/*.nix
    nix build --no-link .#<name> .#default
    nix run .#<name> -- --version   # or another non-interactive smoke test

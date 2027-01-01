@@ -34,28 +34,28 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
       packageNames = [
-        "antigravity-hub"
-        "antigravity-cli"
         "amethyst-mod-manager"
+        "antigravity-cli"
+        "antigravity-hub"
         "calibre"
         "claude-code"
         "element-desktop"
         "floorp"
+        "helium"
+        "heroic"
+        "leaf"
         "lmstudio"
         "logseq"
+        "mako-renderer"
+        "modrinth"
+        "neomacs"
         "notion-electron"
         "obsidian"
+        "opencode"
+        "opencode-desktop"
         "spotifast"
         "vesktop"
-        "leaf"
-        "neomacs"
-        "modrinth"
-        "opencode-desktop"
-        "opencode"
-        "heroic"
-        "helium"
         "zen-browser"
-        "mako-renderer"
       ];
 
       mkPackages =
@@ -67,29 +67,29 @@
           };
 
           packages = {
-            antigravity-hub = pkgs.callPackage ./packages/antigravity-hub.nix { };
-            antigravity-cli = pkgs.callPackage ./packages/antigravity-cli.nix { };
             amethyst-mod-manager = pkgs.callPackage ./packages/amethyst-mod-manager.nix { };
+            antigravity-cli = pkgs.callPackage ./packages/antigravity-cli.nix { };
+            antigravity-hub = pkgs.callPackage ./packages/antigravity-hub.nix { };
             calibre = pkgs.callPackage ./packages/calibre.nix { };
             claude-code = pkgs.callPackage ./packages/claude-code.nix { };
             element-desktop = pkgs.callPackage ./packages/element-desktop.nix { };
             floorp = pkgs.callPackage ./packages/floorp.nix { };
+            heroic = pkgs.callPackage ./packages/heroic.nix { };
+            leaf = pkgs.callPackage ./packages/leaf.nix { };
             lmstudio = pkgs.callPackage ./packages/lmstudio.nix { };
             logseq = pkgs.callPackage ./packages/logseq.nix { };
+            modrinth = pkgs.callPackage ./packages/modrinth.nix { };
+            neomacs = pkgs.callPackage ./packages/neomacs.nix { };
             notion-electron = pkgs.callPackage ./packages/notion-electron.nix { };
             obsidian = pkgs.callPackage ./packages/obsidian.nix { };
+            opencode = pkgs.callPackage ./packages/opencode.nix { };
+            opencode-desktop = pkgs.callPackage ./packages/opencode-desktop.nix { };
             spotifast = pkgs.callPackage ./packages/spotifast.nix { };
             vesktop = pkgs.callPackage ./packages/vesktop.nix { };
-            leaf = pkgs.callPackage ./packages/leaf.nix { };
-            neomacs = pkgs.callPackage ./packages/neomacs.nix { };
-            modrinth = pkgs.callPackage ./packages/modrinth.nix { };
-            opencode-desktop = pkgs.callPackage ./packages/opencode-desktop.nix { };
-            opencode = pkgs.callPackage ./packages/opencode.nix { };
-            heroic = pkgs.callPackage ./packages/heroic.nix { };
 
             helium = helium.packages.${system}.default;
-            zen-browser = zen-browser.packages.${system}.default;
             mako-renderer = mako-flake.packages.${system}.mako-renderer;
+            zen-browser = zen-browser.packages.${system}.default;
           };
         in
         packages
@@ -124,7 +124,6 @@
       nixosModules.default =
         {
           pkgs,
-          lib,
           ...
         }:
         let
@@ -132,9 +131,7 @@
           packages = self.packages.${system};
         in
         {
-          environment.systemPackages = map (name: packages.${name}) (
-            lib.filter (name: builtins.hasAttr name packages) packageNames
-          );
+          environment.systemPackages = map (name: packages.${name}) packageNames;
         };
 
       formatter = forAllSystems (system: (import nixpkgs { inherit system; }).nixfmt);

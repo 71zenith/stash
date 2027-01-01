@@ -16,6 +16,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -116,7 +117,13 @@ ANTIGRAVITY_HUB_RE = re.compile(
 CLAUDE_CODE_BASE_URL = "https://downloads.claude.ai/claude-code-releases"
 LMSTUDIO_LATEST_URL = "https://lmstudio.ai/download/latest/linux/x64"
 ELEMENT_POOL_URL = "https://packages.element.io/debian/pool/main/e/element-desktop/"
-ELEMENT_DEB_RE = re.compile(r'element-desktop_([0-9]+\.[0-9]+\.[0-9]+(?:[^"]*))_amd64\.deb')
+ELEMENT_DEB_RE = re.compile(
+    r'element-desktop_([0-9]+\.[0-9]+\.[0-9]+(?:[^"<>\s]*))_amd64\.deb'
+)
+LMSTUDIO_URL_RE = re.compile(
+    r"https://installers\.lmstudio\.ai/linux/x64/([^/]+)/LM-Studio-[^/]+-x64\.AppImage"
+)
+SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def make_request(url: str, *, github_api: bool = False) -> urllib.request.Request:
@@ -159,10 +166,29 @@ def read_field(text: str, field: str, path: Path) -> str:
 
 def replace_field(text: str, field: str, new_value: str, path: Path) -> str:
     pattern = re.compile(rf'(\b{re.escape(field)}\s*=\s*")[^"]+("\s*;)')
-    new_text, count = pattern.subn(rf"\g<1>{new_value}\g<2>", text, count=1)
+    new_text, count = pattern.subn(
+        lambda m: f"{m.group(1)}{new_value}{m.group(2)}", text, count=1
+    )
     if count != 1:
         raise ValueError(f"Could not replace {field} in {path}")
     return new_text
+
+
+def has_fake_hash(text: str) -> bool:
+    return bool(re.search(r"\bhash\s*=\s*lib\.fakeHash\s*;", text))
+
+
+def replace_hash_field(text: str, field: str, new_value: str, path: Path) -> str:
+    if has_fake_hash(text) and field == "hash":
+        new_text, count = re.subn(
+            r"(\bhash\s*=\s*)lib\.fakeHash(\s*;)",
+            lambda m: f'{m.group(1)}"{new_value}"{m.group(2)}',
+            text,
+            count=1,
+        )
+        if count == 1:
+            return new_text
+    return replace_field(text, field, new_value, path)
 
 
 def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str:
@@ -177,7 +203,7 @@ def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str
     tag = release["tag_name"]
     latest_version = tag.removeprefix("v")
 
-    if latest_version == current_version and "lib.fakeHash" not in text:
+    if latest_version == current_version and not has_fake_hash(text):
         return f"up-to-date ({current_version})"
 
     asset_name = pkg.asset_template.format(version=latest_version)
@@ -191,7 +217,7 @@ def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str
         )
 
     if check_only:
-        if "lib.fakeHash" in text:
+        if has_fake_hash(text):
             return f"hash missing (latest: {latest_version})"
         return f"update available: {current_version} -> {latest_version}"
 
@@ -202,10 +228,7 @@ def update_github_package(pkg: GitHubReleasePackage, *, check_only: bool) -> str
         new_hash = sha256_sri_from_url(asset["browser_download_url"])
 
     new_text = replace_field(text, "version", latest_version, path)
-    if "lib.fakeHash" in new_text:
-        new_text = new_text.replace("hash = lib.fakeHash;", f'hash = "{new_hash}";', 1)
-    else:
-        new_text = replace_field(new_text, "hash", new_hash, path)
+    new_text = replace_hash_field(new_text, "hash", new_hash, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
@@ -223,16 +246,22 @@ def update_antigravity_cli(*, check_only: bool) -> str:
         f"/{latest_version}-", "/${finalAttrs.version}-", 1
     )
 
-    if latest_version == current_version and new_url_template == current_url:
+    if (
+        latest_version == current_version
+        and new_url_template == current_url
+        and not has_fake_hash(text)
+    ):
         return f"up-to-date ({current_version})"
 
     if check_only:
+        if has_fake_hash(text):
+            return f"hash missing (latest: {latest_version})"
         return f"update available: {current_version} -> {latest_version}"
 
     new_hash = hex_to_sri("sha512", manifest["sha512"])
     new_text = replace_field(text, "version", latest_version, path)
     new_text = replace_field(new_text, "url", new_url_template, path)
-    new_text = replace_field(new_text, "hash", new_hash, path)
+    new_text = replace_hash_field(new_text, "hash", new_hash, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
@@ -257,16 +286,22 @@ def update_antigravity_hub(*, check_only: bool) -> str:
         f"${{finalAttrs.version}}-{build_id}/linux-x64/Antigravity.AppImage"
     )
 
-    if latest_version == current_version and new_url_template == current_url:
+    if (
+        latest_version == current_version
+        and new_url_template == current_url
+        and not has_fake_hash(text)
+    ):
         return f"up-to-date ({current_version})"
 
     if check_only:
+        if has_fake_hash(text):
+            return f"hash missing (latest: {latest_version})"
         return f"update available: {current_version} -> {latest_version}"
 
     new_hash = sha256_sri_from_url(latest_url)
     new_text = replace_field(text, "version", latest_version, path)
     new_text = replace_field(new_text, "url", new_url_template, path)
-    new_text = replace_field(new_text, "hash", new_hash, path)
+    new_text = replace_hash_field(new_text, "hash", new_hash, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
@@ -277,17 +312,21 @@ def update_claude_code(*, check_only: bool) -> str:
     current_version = read_field(text, "version", path)
 
     latest_version = fetch_bytes(f"{CLAUDE_CODE_BASE_URL}/latest").decode("utf-8").strip()
-    if latest_version == current_version:
+    if latest_version == current_version and not has_fake_hash(text):
         return f"up-to-date ({current_version})"
 
     if check_only:
+        if has_fake_hash(text):
+            return f"hash missing (latest: {latest_version})"
         return f"update available: {current_version} -> {latest_version}"
 
     manifest = fetch_json(f"{CLAUDE_CODE_BASE_URL}/{latest_version}/manifest.zst.json")
     checksum = manifest["platforms"]["linux-x64"]["checksum"]
+    if not SHA256_HEX_RE.match(checksum):
+        raise ValueError(f"Invalid SHA-256 checksum for claude-code: {checksum!r}")
 
     new_text = replace_field(text, "version", latest_version, path)
-    new_text = replace_field(new_text, "sha256", checksum, path)
+    new_text = replace_hash_field(new_text, "sha256", checksum, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
@@ -305,17 +344,22 @@ def update_lmstudio(*, check_only: bool) -> str:
     with urllib.request.urlopen(req, timeout=60) as resp:
         effective_url = resp.geturl()
 
-    parts = effective_url.split("/")
-    latest_version = parts[5]
-    if latest_version == current_version:
+    match = LMSTUDIO_URL_RE.match(effective_url)
+    if not match:
+        raise ValueError(f"Unexpected LM Studio redirect URL: {effective_url!r}")
+    latest_version = match.group(1)
+
+    if latest_version == current_version and not has_fake_hash(text):
         return f"up-to-date ({current_version})"
 
     if check_only:
+        if has_fake_hash(text):
+            return f"hash missing (latest: {latest_version})"
         return f"update available: {current_version} -> {latest_version}"
 
     new_hash = sha256_sri_from_url(effective_url)
     new_text = replace_field(text, "version", latest_version, path)
-    new_text = replace_field(new_text, "hash", new_hash, path)
+    new_text = replace_hash_field(new_text, "hash", new_hash, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
@@ -324,15 +368,20 @@ def update_element_desktop(*, check_only: bool) -> str:
     path = PACKAGES_DIR / "element-desktop.nix"
     text = path.read_text(encoding="utf-8")
     current_version = read_field(text, "version", path)
-    current_has_fake = "lib.fakeHash" in text
+    current_has_fake = has_fake_hash(text)
 
     html = fetch_bytes(ELEMENT_POOL_URL).decode("utf-8", errors="replace")
+    candidates = [
+        v
+        for v in set(ELEMENT_DEB_RE.findall(html))
+        if not re.search(r"[~-](rc|alpha|beta)", v, re.IGNORECASE)
+    ]
     versions = sorted(
-        set(ELEMENT_DEB_RE.findall(html)),
+        candidates,
         key=lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-+~]", v)],
     )
     if not versions:
-        raise ValueError(f"No element-desktop amd64 .deb found at {ELEMENT_POOL_URL}")
+        raise ValueError(f"No stable element-desktop amd64 .deb found at {ELEMENT_POOL_URL}")
 
     latest_version = versions[-1]
     if latest_version == current_version and not current_has_fake:
@@ -346,15 +395,12 @@ def update_element_desktop(*, check_only: bool) -> str:
     deb_url = f"{ELEMENT_POOL_URL}element-desktop_{latest_version}_amd64.deb"
     new_hash = sha256_sri_from_url(deb_url)
     new_text = replace_field(text, "version", latest_version, path)
-    if "lib.fakeHash" in new_text:
-        new_text = new_text.replace("hash = lib.fakeHash;", f'hash = "{new_hash}";', 1)
-    else:
-        new_text = replace_field(new_text, "hash", new_hash, path)
+    new_text = replace_hash_field(new_text, "hash", new_hash, path)
     path.write_text(new_text, encoding="utf-8")
     return f"updated: {current_version} -> {latest_version}"
 
 
-def build_updaters() -> dict[str, callable]:
+def build_updaters() -> dict[str, Callable[..., str]]:
     updaters: dict[str, callable] = {}
     for pkg in GITHUB_PACKAGES:
         updaters[pkg.name] = lambda check_only, p=pkg: update_github_package(

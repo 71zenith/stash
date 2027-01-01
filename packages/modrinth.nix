@@ -46,7 +46,10 @@ appimageTools.wrapType2 (finalAttrs: {
     description = "Modrinth App launcher and mod manager";
     homepage = "https://modrinth.com/app";
     changelog = "https://github.com/modrinth/code/releases/tag/v${finalAttrs.version}";
-    license = lib.licenses.gpl3Only;
+    license = with lib.licenses; [
+      gpl3Plus
+      unfreeRedistributable
+    ];
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     platforms = [ "x86_64-linux" ];
     mainProgram = "modrinth";
